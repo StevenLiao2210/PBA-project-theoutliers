@@ -1,6 +1,7 @@
 ---
-title: "Milestone 3: Exploratory Data Visualization"
-subtitle: "Group 4 - Minimum stays and advertised Airbnb prices in Taipei"
+title: "First Analysis: Minimum Stays and Airbnb Quote Levels"
+subtitle: "Group 4 - Headline estimates"
+output-file: AirBnB_First_Analysis.pdf
 format:
   pdf:
     pdf-engine: xelatex
@@ -11,6 +12,7 @@ format:
     colorlinks: true
     toc: false
     fig-pos: H
+    tbl-pos: H
 execute:
   echo: false
   warning: false
@@ -20,6 +22,8 @@ params:
   raw_dir: "data/raw"
   refresh_data: false
   download_raw: false
+  bootstrap_reps: 2000
+  bootstrap_seed: 20261204
 editor: source
 ---
 
@@ -62,7 +66,7 @@ if (rebuild) {
   }
   listings_path <- file.path(raw_dir, "listings.csv.gz")
   calendar_path <- file.path(raw_dir, "calendar.csv.gz")
-  stopifnot(file.exists(listings_paths), file.exists(calendar_path))
+  stopifnot(file.exists(listings_path), file.exists(calendar_path))
   l <- read_gz(listings_path)
   c <- read_gz(calendar_path)
   needed <- c("id", "last_scraped", "minimum_nights", "price", "room_type",
@@ -121,105 +125,117 @@ if (rebuild) {
 ```
 
 ```{r}
-#| label: descriptive-summaries
+#| label: first-analysis
 #| include: false
-d <- read.csv("data/processed/listings_subset.csv", colClasses = c(listing_id = "character"),
-              na.strings = "", encoding = "UTF-8") %>%
+# One observation is one listing. Both specifications use the same complete cases.
+dir.create("output/tables", recursive = TRUE, showWarnings = FALSE)
+input_path <- "data/processed/listings_subset.csv"
+source_data <- read.csv(input_path, colClasses = c(listing_id = "character"),
+  na.strings = "", encoding = "UTF-8")
+analysis_data <- source_data %>%
   mutate(
+    quote_month = substr(quote_checkin, 1, 7),
     stay_group = factor(stay_group, levels = c("1-2 nights", "3-6 nights", "7+ nights")),
-    valid_rule = !is.na(stay_group),
-    valid_price = is.finite(quoted_nightly_price_twd) & quoted_nightly_price_twd > 0
-  )
-audit <- read.csv("data/processed/audit.csv", colClasses = "character")
-audit_value <- function(key) audit$value[match(key, audit$metric)]
-price_data <- d %>% filter(valid_price)
-comparison_data <- price_data %>% filter(valid_rule)
-group_counts <- d %>% filter(valid_rule) %>% count(stay_group, name = "listings") %>%
-  mutate(share_percent = 100 * listings / sum(listings))
-group_prices <- comparison_data %>% group_by(stay_group) %>%
-  summarise(valid_price_n = n(), median_twd = median(quoted_nightly_price_twd),
-    q1_twd = quantile(quoted_nightly_price_twd, .25),
-    q3_twd = quantile(quoted_nightly_price_twd, .75), .groups = "drop")
-stats <- group_counts %>% left_join(group_prices, by = "stay_group")
-distribution <- price_data %>% summarise(
-  listings = n(), median_twd = median(quoted_nightly_price_twd),
-  q1_twd = quantile(quoted_nightly_price_twd, .25),
-  q3_twd = quantile(quoted_nightly_price_twd, .75),
-  p90_twd = quantile(quoted_nightly_price_twd, .90),
-  max_twd = max(quoted_nightly_price_twd),
-  above_10000_percent = 100 * mean(quoted_nightly_price_twd > 10000)
+    log_price = log(quoted_nightly_price_twd),
+    eligible_price = is.finite(quoted_nightly_price_twd) & quoted_nightly_price_twd > 0 &
+      !is.na(quote_currency) & quote_currency == "TWD"
+  ) %>%
+  filter(eligible_price, !is.na(stay_group), !is.na(room_type), nzchar(room_type),
+    !is.na(neighbourhood_cleansed), nzchar(neighbourhood_cleansed),
+    is.finite(accommodates), accommodates >= 1,
+    !is.na(quote_month), grepl("^[0-9]{4}-[0-9]{2}$", quote_month)) %>%
+  mutate(room_type = factor(room_type), neighbourhood_cleans = factor(neighbourhood_cleansed),
+    quote_month = factor(quote_month))
+stopifnot(!anyDuplicated(analysis_data$listing_id), all(is.finite(analysis_data$log_price)))
+unadjusted <- lm(log_price ~ stay_group, data = analysis_data, na.action = na.fail)
+adjusted <- lm(log_price ~ stay_group + room_type + neighbourhood_cleans + accommodates + quote_month,
+  data = analysis_data, na.action = na.fail)
+target_terms <- c("stay_group3-6 nights", "stay_group7+ nights")
+stopifnot(all(target_terms %in% names(coef(adjusted))), !anyNA(coef(adjusted)),
+  nobs(unadjusted) == nobs(adjusted))
+# Pairs bootstrap: resample whole listing rows with replacement and refit both OLS
+# models on the same draw. Fixed columns retain the original factor coding.
+n_boot <- as.integer(params$bootstrap_reps)
+seed <- as.integer(params$bootstrap_seed)
+stopifnot(length(n_boot) == 1L, !is.na(n_boot), n_boot >= 100L, !is.na(seed))
+set.seed(seed)
+X1 <- model.matrix(unadjusted)
+X2 <- model.matrix(adjusted)
+y <- analysis_data$log_price
+boot_draws <- matrix(NA_real_, n_boot, 4,
+  dimnames = list(NULL, c("unadjusted_3_6", "unadjusted_7_plus", "adjusted_3_6", "adjusted_7_plus")))
+rank_deficient_draws <- 0L
+for (b in seq_len(n_boot)) {
+  rows <- sample.int(nrow(analysis_data), replace = TRUE)
+  f1 <- lm.fit(X1[rows, , drop = FALSE], y[rows])
+  f2 <- lm.fit(X2[rows, , drop = FALSE], y[rows])
+  rank_deficient_draws <- rank_deficient_draws + as.integer(f2$rank < ncol(X2))
+  boot_draws[b, ] <- c(f1$coefficients[target_terms], f2$coefficients[target_terms])
+}
+# Fail rather than silently drop a bootstrap draw with an unidentified contrast.
+stopifnot(all(is.finite(boot_draws)))
+ci <- apply(boot_draws, 2, quantile, probs = c(.025, .975), names = FALSE)
+estimates <- c(coef(unadjusted)[target_terms], coef(adjusted)[target_terms])
+results <- data.frame(
+  specification = rep(c("Unadjusted", "Adjusted"), each = 2),
+  contrast = rep(c("3-6 nights vs 1-2", "7+ nights vs 1-2"), 2),
+  log_coefficient = unname(estimates), log_ci_lower = ci[1, ], log_ci_upper = ci[2, ],
+  percent_difference = 100 * expm1(unname(estimates)),
+  percent_ci_lower = 100 * expm1(ci[1, ]), percent_ci_upper = 100 * expm1(ci[2, ]),
+  observations = nrow(analysis_data), row.names = NULL
 )
-stopifnot(nrow(d) == as.integer(audit_value("listings")), all(stats$valid_price_n > 0))
-write.csv(stats, "data/processed/figure_summary.csv", row.names = FALSE)
-write.csv(distribution, "data/processed/price_distribution_summary.csv", row.names = FALSE)
-fmt <- function(x) format(round(x), big.mark = ",", trim = TRUE, scientific = FALSE)
-money <- function(x) format(round(x, 2), nsmall = 2, big.mark = ",", trim = TRUE)
-plot_theme <- theme_gray(base_size = 11) + theme(
-  legend.position = "none", plot.title = element_text(size = 12),
-  panel.grid.minor = element_blank(), axis.title = element_text(size = 10),
-  plot.margin = margin(8, 10, 8, 8)
+write.csv(results, "output/tables/headline_estimates.csv", row.names = FALSE)
+write.csv(data.frame(draw = seq_len(n_boot), boot_draws),
+  "output/tables/bootstrap_log_coefficients.csv", row.names = FALSE)
+sample_audit <- data.frame(metric = c("source_listings", "eligible_twd_prices", "analysis_listings",
+  "excluded_listings", "bootstrap_reps", "bootstrap_seed", "rank_deficient_nuisance_draws",
+  "source_subset_md5", "analysis_qmd_md5", "adjusted_formula"),
+  value = c(nrow(source_data), sum(source_data$quoted_nightly_price_twd > 0 &
+    is.finite(source_data$quoted_nightly_price_twd) & source_data$quote_currency == "TWD", na.rm = TRUE),
+    nrow(analysis_data), nrow(source_data) - nrow(analysis_data), n_boot, seed, rank_deficient_draws,
+    unname(tools::md5sum(input_path)), unname(tools::md5sum("AirBnB_Price_Difference.qmd")),
+    paste(deparse(formula(adjusted)), collapse = " ")))
+write.csv(sample_audit, "output/tables/analysis_audit.csv", row.names = FALSE)
+write.csv(analysis_data %>% count(stay_group, name = "listings"),
+  "output/tables/analysis_group_counts.csv", row.names = FALSE)
+writeLines(capture.output(sessionInfo()), "output/tables/analysis_session_info.txt")
+fmt <- function(x) format(x, big.mark = ",", trim = TRUE, scientific = FALSE)
+cell <- function(i) sprintf("%+.1f%% [%.1f, %.1f]", results$percent_difference[i],
+  results$percent_ci_lower[i], results$percent_ci_upper[i])
+direction <- function(x) if (x < 0) "lower" else "higher"
+main <- results[4, ]
+attenuation <- abs(results$percent_difference[2]) - abs(results$percent_difference[4])
+table_data <- data.frame(
+  Comparison = c("1-2 nights (reference)", "3-6 nights", "7+ nights", "Property controls", "Quote-month controls", "Listings"),
+  Unadjusted = c("Reference", cell(1), cell(2), "No", "No", fmt(nrow(analysis_data))),
+  Adjusted = c("Reference", cell(3), cell(4), "Yes", "Yes", fmt(nrow(analysis_data))),
+  check.names = FALSE
 )
-price_breaks <- c(300, 1000, 3000, 10000, 30000, 100000)
-figure1 <- ggplot(price_data, aes(x = quoted_nightly_price_twd)) +
-  geom_histogram(binwidth = .1, boundary = 0, fill = "steelblue", colour = "white", linewidth = .2) +
-  scale_x_log10(breaks = price_breaks, labels = fmt) +
-  labs(x = "Quoted nightly price (TWD, logarithmic scale)", y = "Number of listings") +
-  plot_theme
-group_labels <- paste0(as.character(stats$stay_group), "\n(n = ", fmt(stats$valid_price_n), ")")
-figure2 <- ggplot(comparison_data, aes(x = stay_group, y = quoted_nightly_price_twd)) +
-  geom_boxplot(fill = "steelblue", outlier.alpha = .35, outlier.size = .8, linewidth = .4) +
-  scale_x_discrete(labels = group_labels) +
-  scale_y_log10(breaks = price_breaks, labels = fmt) +
-  labs(x = "Listing-level minimum-stay requirement", y = "Quoted nightly price (TWD, log scale)") +
-  plot_theme
-# Check that the histogram includes every eligible real price.
-stopifnot(sum(ggplot_build(figure1)$data[[1]]$count) == nrow(price_data))
-ggsave("output/figures/figure_1.png", figure1, width = 7, height = 3.1, dpi = 250)
-ggsave("output/figures/figure_2.png", figure2, width = 7, height = 3.2, dpi = 250)
 ```
 
-## Research question
+## Question and scope
 
-Do Taipei Airbnb listings with longer minimum-night requirements exhibit smaller differences in advertised nightly prices between candidate high- and low-demand periods? More stable pricing could help travelers choose when and how long to stay, and help hosts evaluate booking rules. We hypothesize that listings targeting longer stays may have smaller seasonal premiums; this is an observational question about association.
+How are minimum-stay requirements associated with Taipei Airbnb quoted nightly price levels after accounting for property characteristics and quote month? This puts numbers on Milestone 3's group-price pattern. The single outcome is **log quoted nightly price in TWD**. The original seasonal question remains unresolved: the September 28, 2026 Inside Airbnb calendar release has no prices.
 
-## Data overview
-
-We use Inside Airbnb's **September 28, 2026 Taipei release**, comprising `r fmt(nrow(d))` listings scraped September 28-29. Each observation in these figures is a listing. The key explanatory variable is its general minimum-night requirement: `r fmt(stats$listings[1])` listings require 1-2 nights, `r fmt(stats$listings[2])` require 3-6, and `r fmt(stats$listings[3])` require 7+; one rule is missing.
-
-## Figure 1: Distribution of quoted nightly prices
+## Headline estimates
 
 ```{r}
-#| label: fig-price-distribution
-#| fig-cap: "Distribution of positive nightly quotes (n = 5,868). Bins have width 0.1 on the log10 price scale (about 26% price increments). Source: Inside Airbnb; team calculations."
-#| fig-width: 7
-#| fig-height: 2.8
-figure1
+#| label: tbl-headline
+#| tbl-cap: "Quoted nightly price differences relative to 1-2-night minimum stays"
+#| tbl-pos: H
+#| results: asis
+knitr::kable(table_data, format = "latex", booktabs = TRUE,
+  align = c("l", "c", "c"), escape = TRUE)
 ```
 
-The median quote is **TWD `r money(distribution$median_twd)`**, with the middle half between TWD `r money(distribution$q1_twd)` and `r money(distribution$q3_twd)`. Prices have a long upper tail: `r sprintf("%.1f", distribution$above_10000_percent)`% exceed TWD 10,000, and the maximum is TWD `r money(distribution$max_twd)`. The log scale keeps this tail visible; all positive TWD quotes are retained. This spread motivates comparing typical prices within listings rather than relying on cross-sectional averages, which can be sensitive to unusually expensive properties.
+**Unit and sample.** One row is one listing. Both columns use **`r fmt(nrow(analysis_data))` listings** from `r fmt(nrow(source_data))` in the source subset, excluding `r fmt(nrow(source_data) - nrow(analysis_data))` without a usable quote, minimum-stay group, or controls. No eligible positive prices are trimmed.
 
-\newpage
+**Table notes.** Entries are percentage differences in conditional geometric mean quotes, $100[\exp(\hat\beta)-1]$, relative to 1-2 nights. Brackets show 95% percentile intervals from `r fmt(n_boot)` listing-row bootstrap resamples (seed `r seed`), refitting both OLS models each time. Property controls are room type, district, and guest capacity; quote-month controls use check-in year-month. Intercept and nuisance coefficients are omitted. No hypothesis tests are reported.
 
-## Figure 2: Quoted prices by minimum-stay group
+## Interpretation and next step
 
-```{r}
-#| label: fig-price-groups
-#| fig-cap: "Nightly quote distributions by minimum-stay rule (n = 5,867). Boxes and 1.5-IQR whiskers are calculated on log10 prices; dots show values beyond the whiskers. Source: Inside Airbnb; team calculations."
-#| fig-width: 7
-#| fig-height: 3.2
-figure2
-```
+Listings requiring at least 7 nights have quoted nightly prices about **`r sprintf("%.1f", abs(main$percent_difference))`% `r direction(main$percent_difference)`** than 1-2-night listings after adjustment (95% interval: **[`r sprintf("%.1f", main$percent_ci_lower)`%, `r sprintf("%.1f", main$percent_ci_upper)`%]**), holding the included characteristics fixed. The unadjusted difference is `r sprintf("%.1f", abs(results$percent_difference[2]))`% `r direction(results$percent_difference[2])`; adjustment `r if (attenuation > 0) "reduces" else "increases"` its magnitude by `r sprintf("%.1f", abs(attenuation))` percentage points. For 3-6-night listings, the adjusted quote is `r sprintf("%.1f", abs(results$percent_difference[3]))`% `r direction(results$percent_difference[3])`. The longer-stay pattern matters for travelers comparing options and hosts choosing booking rules, but lower price levels do not establish more stable seasonal pricing.
 
-Median nightly quotes are **TWD `r money(stats$median_twd[1])`** for 1-2-night requirements, **TWD `r money(stats$median_twd[2])`** for 3-6 nights, and **TWD `r money(stats$median_twd[3])`** for 7+ nights. The first two groups have similar medians, while the 7+ group has a lower median. However, the distributions overlap and all groups contain high-price observations. This figure includes listings with both a positive quote and a valid rule; the one additional listing with a usable price but a missing rule is excluded. No eligible positive prices are trimmed.
+These are **associations, not causal effects**: hosts choose rules and prices together; quote duration, discounts, exact dates, and unmeasured quality may still differ. The percentages concern geometric means rather than arithmetic mean TWD prices. Bootstrap intervals assume independent listings; shared-host dependence and source selection are not captured. Next we will separate weekly and monthly minimums, examine quote duration and room-type differences, and seek date-level prices before returning to seasonal comparisons.
 
-The lower quote level for longer-stay listings motivates investigating whether these listings also maintain more stable prices across periods. It does **not** establish that their seasonal premiums are smaller. Differing quote dates, stay lengths, long-stay discounts, property types, and locations may explain the observed price-level differences. The broad 7+ category also combines weekly and monthly policies, suggesting a useful refinement for later comparisons.
-
-## Planned analysis and feasibility
-
-Before the main analysis, we must obtain a source of date-level advertised prices or revise the research question. The supplied `r fmt(as.integer(audit_value("calendar_rows")))` calendar rows record availability and stay restrictions, not prices. Availability cannot substitute for price or bookings: an unavailable night may be host-blocked.
-
-If suitable prices become available, we plan to retain listings with usable prices in both periods, calculate each listing's monthly median price, and compare the percentage difference $100(P_{i,D}-P_{i,A})/P_{i,A}$ across minimum-stay groups, where $D$ and $A$ denote December and August. We would examine room type, neighbourhood, guest capacity, missingness, and separate weekly/monthly requirements. Demand evidence is needed before labeling either month high or low season; unequal booking lead times also limit interpretation. These figures provide descriptive motivation, not a seasonal test or a causal estimate.
-
-## Source and reproducibility
-
-Inside Airbnb. (2026). *Taipei: detailed listings and calendar data, September 28, 2026 release*. [Get the data](https://insideairbnb.com/get-the-data/); [data assumptions](https://insideairbnb.com/data-assumptions/). CC BY 4.0. All R processing and plotting logic is in this QMD; the compact data and codebook are in `data/processed/`.
+**Source.** Inside Airbnb, *Taipei, September 28, 2026 release*, [download page](https://insideairbnb.com/get-the-data/), CC BY 4.0. R code is in this QMD and `scripts/first_analysis.R`; the compact data and codebook are in `data/processed/`.
