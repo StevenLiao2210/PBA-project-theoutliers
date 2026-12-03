@@ -198,7 +198,8 @@ sample_audit <- data.frame(metric = c("source_listings", "eligible_twd_prices", 
 write.csv(sample_audit, "output/tables/analysis_audit.csv", row.names = FALSE)
 write.csv(analysis_data %>% count(stay_group, name = "listings"),
   "output/tables/analysis_group_counts.csv", row.names = FALSE)
-writeLines(capture.output(sessionInfo()), "output/tables/analysis_session_info.txt")
+writeLines(trimws(capture.output(sessionInfo()), which = "right"),
+  "output/tables/analysis_session_info.txt")
 fmt <- function(x) format(x, big.mark = ",", trim = TRUE, scientific = FALSE)
 cell <- function(i) sprintf("%+.1f%% [%.1f, %.1f]", results$percent_difference[i],
   results$percent_ci_lower[i], results$percent_ci_upper[i])

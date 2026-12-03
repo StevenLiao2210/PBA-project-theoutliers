@@ -223,4 +223,3 @@ If suitable prices become available, we plan to retain listings with usable pric
 ## Source and reproducibility
 
 Inside Airbnb. (2026). *Taipei: detailed listings and calendar data, September 28, 2026 release*. [Get the data](https://insideairbnb.com/get-the-data/); [data assumptions](https://insideairbnb.com/data-assumptions/). CC BY 4.0. All R processing and plotting logic is in this QMD; the compact data and codebook are in `data/processed/`.
-

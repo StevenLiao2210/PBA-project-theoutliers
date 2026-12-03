@@ -7,5 +7,5 @@
 "bootstrap_seed","20261204"
 "rank_deficient_nuisance_draws","0"
 "source_subset_md5","cd3d5de2673b7b689f7e0cd98d338b52"
-"analysis_qmd_md5","5d74afb73f4a0feaf825f4e249d8c24e"
+"analysis_qmd_md5","ae2eb9591ec9ed3bb271a50f9f51bb90"
 "adjusted_formula","log_price ~ stay_group + room_type + neighbourhood_cleans + accommodates +      quote_month"
