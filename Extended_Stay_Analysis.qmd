@@ -1,0 +1,94 @@
+
+---
+title: "Extended Minimum-Stay Analysis"
+subtitle: "Group 4 - TheOutliers"
+format:
+  pdf:
+    papersize: a4
+    fontsize: 10pt
+    geometry: margin=0.85in
+    number-sections: false
+execute:
+  echo: false
+  warning: false
+  message: false
+---
+
+## Question and scope
+
+How do quoted nightly prices differ between Taipei Airbnb listings requiring 7–29 nights and those requiring 30 or more nights? This extends our original Milestone 4 analysis by separating the 7+ nights category into two groups. The outcome remains log quoted nightly price in TWD.
+
+## Headline estimates
+
+```{r}
+#| label: tbl-estimates
+#| tbl-cap: "Quoted nightly price differences by minimum-stay group"
+
+library(tidyverse)
+
+# load the regression results
+results <- read_csv(
+  "output/tables/extended_stay_estimates.csv",
+  show_col_types = FALSE
+)
+
+# format the estimates and confidence intervals
+fmt <- function(i) {
+  sprintf(
+    "%+.1f%% [%.2f, %.2f]",
+    results$percent_difference[i],
+    results$ci_lower[i],
+    results$ci_upper[i]
+  )
+}
+
+# create the headline estimates table
+headline_table <- tibble(
+  Comparison = c(
+    "1-2 nights (reference)",
+    "3-6 vs. 1-2 nights",
+    "7-29 vs. 1-2 nights",
+    "30+ vs. 1-2 nights",
+    "30+ vs. 7-29 nights",
+    "Property controls",
+    "Quote-month controls",
+    "Listings"
+  ),
+  Unadjusted = c(
+    "Reference",
+    fmt(1),
+    fmt(2),
+    fmt(3),
+    "--",
+    "No",
+    "No",
+    format(results$observations[1], big.mark = ",")
+  ),
+  Adjusted = c(
+    "Reference",
+    fmt(4),
+    fmt(5),
+    fmt(6),
+    fmt(7),
+    "Yes",
+    "Yes",
+    format(results$observations[4], big.mark = ",")
+  )
+)
+
+knitr::kable(headline_table, booktabs = TRUE)
+```
+
+**Unit and sample.** One row represents one listing. Both models use 5,867 listings from the original 6,367 listings. The four minimum-stay groups contain 3,055, 1,128, 678, and 1,006 listings, respectively. No eligible positive prices are trimmed.
+
+**Table notes.** Entries represent percentage differences in conditional geometric mean quoted nightly prices, calculated using $100[\exp(\hat{\beta})-1]$. Brackets show 95% percentile confidence intervals from 2,000 listing-level bootstrap resamples (seed 20261204). The adjusted model controls for room type, district, guest capacity, and check-in year-month.
+
+## Interpretation and next step
+
+After controlling for property characteristics and quote month, listings requiring 7–29 nights had approximately 18.4% lower quoted nightly prices than listings requiring 1–2 nights, while those requiring 30 or more nights had approximately 39.6% lower prices. The direct comparison shows that the 30+ nights group had 26.0% lower quoted nightly prices than the 7–29 nights group (95% interval: [-30.1%, -21.9%]). This suggests that combining all listings requiring at least seven nights into one category may hide important differences in pricing.
+
+**Sensitivity analysis.** Using a 28-night threshold instead of 30 nights, the adjusted price differences relative to 1–2 nights were -12.0% for the 7–27 nights group and -38.7% for the 28+ nights group. The direct difference was -30.3%. Although the intermediate group's estimate changed, the overall pattern remained the same. These comparisons use point estimates only.
+
+**Limitations and next step.** These results show associations rather than causal effects. Hosts may choose prices and minimum-stay requirements together, while quote duration, discounts, and unmeasured property quality may also influence prices. The bootstrap assumes independent listings and does not account for shared-host dependence or source selection. Further analysis could examine quote duration and room-type differences before returning to seasonal price comparisons.
+
+**Source.** Inside Airbnb, Taipei, September 28, 2026 release, CC BY 4.0. R code: `scripts/extended_stay_analysis.R`. Data: `data/processed/listings_subset.csv`.
