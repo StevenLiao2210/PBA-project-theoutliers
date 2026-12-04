@@ -1,7 +1,7 @@
 ---
-title: "First Analysis: Minimum Stays and Airbnb Quote Levels"
-subtitle: "Group 4 - Headline estimates"
-output-file: AirBnB_First_Analysis.pdf
+title: "Milestone 4: First Analysis"
+subtitle: "Group 4 - Minimum stays and Airbnb quote levels"
+output-file: Milestone4_First_Analysis.pdf
 format:
   pdf:
     pdf-engine: xelatex

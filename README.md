@@ -6,13 +6,17 @@ Steven Ernest Muliawan 112006224
 Julianna Villa Real 111006214
 Samuel Bradley Winata 112006225
 
-## First analysis milestone: headline estimates
+## Milestone 4: First analysis
 
 The current [QMD](AirBnB_Price_Difference.qmd) renders
-[AirBnB_First_Analysis.pdf](AirBnB_First_Analysis.pdf): one table of estimates and
+[Milestone4_First_Analysis.pdf](Milestone4_First_Analysis.pdf): one table of estimates and
 two interpretation paragraphs. All model and bootstrap logic is written in R in
 the QMD's `first-analysis` chunk. Milestone 3 is archived separately as
 `Milestone3_Visualization.qmd` and `Milestone3_Visualization.pdf`.
+
+**Submit `Milestone4_First_Analysis.pdf`.** Its title is "Milestone 4: First Analysis";
+the two-paragraph essay is under **Interpretation and next step**, below the table
+and table notes on page 1. `AirBnB_Price_Difference.pdf` is an older Milestone 3 PDF.
 
 **Current question:** How do minimum-stay groups relate to quoted nightly price
 levels after accounting for room type, district, guest capacity, and quote month?
