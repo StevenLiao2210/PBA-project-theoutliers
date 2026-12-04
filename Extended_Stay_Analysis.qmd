@@ -6,8 +6,10 @@ format:
   pdf:
     papersize: a4
     fontsize: 10pt
-    geometry: margin=0.85in
+    geometry: margin=0.65in
     number-sections: false
+    documentclass: article
+    linestretch: 1
 execute:
   echo: false
   warning: false
