@@ -35,15 +35,15 @@ causal effects.
 
 ### Original Milestone 4 comparison (retained)
 
-The current [QMD](AirBnB_Price_Difference.qmd) renders
-[Milestone4_First_Analysis.pdf](Milestone4_First_Analysis.pdf): one table of estimates and
-two interpretation paragraphs. All model and bootstrap logic is written in R in
+The earlier [QMD](AirBnB_Price_Difference.qmd) can recreate
+`Milestone4_First_Analysis.pdf`: one table of estimates and two interpretation
+paragraphs. This older generated PDF has been removed from the repo; submit the
+extended report linked above. All original model and bootstrap logic remains in R in
 the QMD's `first-analysis` chunk. Milestone 3 is archived separately as
 `Milestone3_Visualization.qmd` and `Milestone3_Visualization.pdf`.
 
-`Milestone4_First_Analysis.pdf` is the original, broader comparison. Its title is "Milestone 4: First Analysis";
-the two-paragraph essay is under **Interpretation and next step**, below the table
-and table notes on page 1. `AirBnB_Price_Difference.pdf` is an older Milestone 3 PDF.
+The original comparison combines all 7+ night minimums. Its source remains
+available for reference. `AirBnB_Price_Difference.pdf` is an older Milestone 3 PDF.
 
 **Current question:** How do minimum-stay groups relate to quoted nightly price
 levels after accounting for room type, district, guest capacity, and quote month?
