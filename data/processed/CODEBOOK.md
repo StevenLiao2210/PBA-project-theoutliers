@@ -1,5 +1,36 @@
 # Taipei Airbnb milestone data codebook
 
+## Latest extended minimum-stay analysis
+
+`scripts/extended_stay_analysis.R` uses the same 5,867 complete listing rows as
+the original first-analysis model, with the same log TWD quote outcome and
+room-type, district, guest-capacity, and check-in-month controls. It splits the
+minimum-night rule into 1-2 nights (3,055 listings, reference), 3-6 (1,128),
+7-29 (678), and 30+ (1,006). The raw and compact source data are unchanged.
+
+The adjusted direct comparison of 30+ versus 7-29 nights is
+`100 * (exp(beta_30_plus - beta_7_29) - 1)`. Its 95% percentile interval is
+computed from that same coefficient difference within each of 2,000 listing-row
+bootstrap draws, seed 20261204. The independent-listing and noncausal limitations
+described below also apply to this extension.
+
+Extended exports in `output/tables/`:
+
+- `extended_stay_summary.csv`: group count, arithmetic mean, median, standard
+  deviation, and geometric mean nightly quote, in TWD.
+- `extended_stay_estimates.csv`: model, contrast, percentage difference,
+  95% percentile interval endpoints (`ci_lower`, `ci_upper`), and observations.
+- `extended_stay_bootstrap.csv`: draw index and seven log-price contrasts,
+  including the adjusted direct comparison of 30+ versus 7-29 nights.
+- `extended_stay_sensitivity.csv`: adjusted percentage differences under 30-night
+  and 28-night cutoffs, and their percentage-point differences. This sensitivity
+  table contains point estimates, not additional bootstrap intervals.
+
+`Extended_Stay_Analysis.qmd` reads the exported estimates to render the latest
+Milestone 4 report. Run the R script before rendering it. The alternative cutoff
+uses 7-27 and 28+ nights. No new outcome, seasonal premium, or causal effect is
+introduced by these comparisons.
+
 ## First analysis: quoted-price associations
 
 The current QMD analyzes price **levels**, since the calendar still lacks prices

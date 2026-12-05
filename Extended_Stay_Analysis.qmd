@@ -1,7 +1,7 @@
 
 ---
-title: "Extended Minimum-Stay Analysis"
-subtitle: "Group 4 - TheOutliers"
+title: "Milestone 4: First Analysis"
+subtitle: "Group 4 - TheOutliers - Extended minimum stays"
 format:
   pdf:
     papersize: a4
@@ -90,7 +90,6 @@ knitr::kable(headline_table, booktabs = TRUE)
 After controlling for property characteristics and quote month, listings requiring 7–29 nights had approximately 18.4% lower quoted nightly prices than listings requiring 1–2 nights, while those requiring 30 or more nights had approximately 39.6% lower prices. The direct comparison shows that the 30+ nights group had 26.0% lower quoted nightly prices than the 7–29 nights group (95% interval: [-30.1%, -21.9%]). This suggests that combining all listings requiring at least seven nights into one category may hide important differences in pricing.
 
 **Sensitivity analysis.** Using a 28-night threshold instead of 30 nights, the adjusted price differences relative to 1–2 nights were -12.0% for the 7–27 nights group and -38.7% for the 28+ nights group. The direct difference was -30.3%. Although the intermediate group's estimate changed, the overall pattern remained the same. These comparisons use point estimates only.
-
 **Limitations and next step.** These results show associations rather than causal effects. Hosts may choose prices and minimum-stay requirements together, while quote duration, discounts, and unmeasured property quality may also influence prices. The bootstrap assumes independent listings and does not account for shared-host dependence or source selection. Further analysis could examine quote duration and room-type differences before returning to seasonal price comparisons.
 
 **Source.** Inside Airbnb, Taipei, September 28, 2026 release, CC BY 4.0. R code: `scripts/extended_stay_analysis.R`. Data: `data/processed/listings_subset.csv`.

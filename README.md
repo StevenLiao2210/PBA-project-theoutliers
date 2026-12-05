@@ -8,13 +8,40 @@ Samuel Bradley Winata 112006225
 
 ## Milestone 4: First analysis
 
+### Latest submission after the extended-analysis update
+
+**Submit [Extended_Stay_Analysis.pdf](Extended_Stay_Analysis.pdf)** for the latest
+team work. It separates 7-29-night and 30+-night minimums, retains one quoted-price
+outcome, and presents one estimate table, the unit and sample size, 95% bootstrap
+intervals, and the interpretation/next step. The PDF is labeled Milestone 4.
+
+Reproduce the latest results and PDF in this order, from the repo root:
+
+```sh
+Rscript scripts/extended_stay_analysis.R
+quarto render Extended_Stay_Analysis.qmd --to pdf
+```
+
+The R script uses tidyverse and base R. It refits both models with 2,000 bootstrap
+resamples (seed 20261204), writes `output/tables/extended_stay_*.csv`, and exports
+the extended-stay boxplot. The QMD then reads the regenerated estimates. The
+contributor's longer explanation is in `Extended_Stay_Analysis.md`.
+
+Latest rerun: 2026-12-05. Both the original and extended analyses ran successfully;
+independent checks matched group counts, OLS contrasts, bootstrap intervals, and
+the 28-night sensitivity calculation. All displayed rounded estimates matched
+the newly computed values. The analysis concerns quote levels, not seasonal or
+causal effects.
+
+### Original Milestone 4 comparison (retained)
+
 The current [QMD](AirBnB_Price_Difference.qmd) renders
 [Milestone4_First_Analysis.pdf](Milestone4_First_Analysis.pdf): one table of estimates and
 two interpretation paragraphs. All model and bootstrap logic is written in R in
 the QMD's `first-analysis` chunk. Milestone 3 is archived separately as
 `Milestone3_Visualization.qmd` and `Milestone3_Visualization.pdf`.
 
-**Submit `Milestone4_First_Analysis.pdf`.** Its title is "Milestone 4: First Analysis";
+`Milestone4_First_Analysis.pdf` is the original, broader comparison. Its title is "Milestone 4: First Analysis";
 the two-paragraph essay is under **Interpretation and next step**, below the table
 and table notes on page 1. `AirBnB_Price_Difference.pdf` is an older Milestone 3 PDF.
 
