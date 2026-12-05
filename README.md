@@ -10,7 +10,7 @@ Samuel Bradley Winata 112006225
 
 ### Latest submission after the extended-analysis update
 
-**Submit [Extended_Stay_Analysis.pdf](Extended_Stay_Analysis.pdf)** for the latest
+**Submit [Milestone4_Extended_Stay_Analysis.pdf](Milestone4_Extended_Stay_Analysis.pdf)** for the latest
 team work. It separates 7-29-night and 30+-night minimums, retains one quoted-price
 outcome, and presents one estimate table, the unit and sample size, 95% bootstrap
 intervals, and the interpretation/next step. The PDF is labeled Milestone 4.

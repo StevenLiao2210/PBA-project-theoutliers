@@ -2,6 +2,7 @@
 ---
 title: "Milestone 4: First Analysis"
 subtitle: "Group 4 - TheOutliers - Extended minimum stays"
+output-file: Milestone4_Extended_Stay_Analysis.pdf
 format:
   pdf:
     papersize: a4
